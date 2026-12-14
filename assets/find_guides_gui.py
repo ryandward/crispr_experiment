@@ -39,8 +39,10 @@ from rich.console import Console
 
 try:
     from assets import theme
+    from assets.theme import mono_font
 except ImportError:  # running this page on its own
     import theme
+    from theme import mono_font
 
 ASSETS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(ASSETS_DIR)
@@ -413,7 +415,6 @@ class FindGuidesGUI(QWidget):
     def build_results_card(self):
         card = theme.Card("Guides", "")
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        card.add_header_widget(theme.sequence_legend())
 
         self.table = QTableWidget()
         self.table.setMinimumHeight(360)
@@ -744,6 +745,8 @@ class FindGuidesGUI(QWidget):
             if item is not None and name in COLUMN_HELP:
                 item.setToolTip(COLUMN_HELP[name])
 
+        # Measured by the delegate, so the view must use the same face.
+        self.table.setFont(mono_font(9))
         sequence_columns = [
             index
             for index, name in enumerate(self.headers)

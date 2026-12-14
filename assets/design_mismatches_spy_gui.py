@@ -45,9 +45,11 @@ from rich.table import Table
 
 try:
     from assets import theme
+    from assets.theme import mono_font
     from assets.find_guides_gui import PreviewFileDialog
 except ImportError:  # running this page on its own
     import theme
+    from theme import mono_font
     from find_guides_gui import PreviewFileDialog
 
 ASSETS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -251,7 +253,6 @@ class MismatchDesignerGUI(QWidget):
             "activity means weaker repression."
         )
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        card.add_header_widget(theme.sequence_legend())
 
         self.table = QTableWidget()
         self.table.setMinimumHeight(340)
@@ -599,6 +600,8 @@ class MismatchDesignerGUI(QWidget):
         self.table.setRowCount(len(data))
         self.table.setHorizontalHeaderLabels(headers)
 
+        # Measured by the delegate, so the view must use the same face.
+        self.table.setFont(mono_font(9))
         sequence_columns = [
             index for index, name in enumerate(headers) if name in SEQUENCE_COLUMNS
         ]

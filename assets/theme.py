@@ -67,15 +67,6 @@ PRIMARY = "#15171A"
 PRIMARY_HOVER = "#30353B"
 PRIMARY_PRESSED = "#000000"
 
-# Alignment-viewer base colours, the one place hue is allowed.
-BASE_COLORS = {
-    "A": "#1F7A4D",
-    "C": "#1F5FA8",
-    "G": "#9A6B12",
-    "T": "#A83B32",
-    "N": "#949AA2",
-}
-
 RADIUS = 2
 RADIUS_LARGE = 2
 
@@ -863,11 +854,17 @@ class TabStrip(QFrame):
 
 
 class SequenceDelegate(QStyledItemDelegate):
-    """Paints DNA columns one base at a time in the alignment-viewer colours.
+    """Draws DNA columns in plain monospace, marking only what carries meaning.
 
-    A cell opts in by holding a string of A/C/G/T. Setting the Qt.UserRole of an
-    item to a zero-based index marks that base as substituted, which is how a
-    mismatch variant shows which position was changed and to what.
+    Colouring all four bases down every row of a results table was a wall of
+    colour that said nothing: in a table of perfect matches, every row is the
+    same four hues in a different order, so the colour cannot be read and only
+    costs contrast. Sequence is set in ink here, and the one thing that is
+    genuinely per-row, the substituted base of a mismatch variant, is the one
+    thing that gets marked.
+
+    A cell opts in by holding a string of A/C/G/T. Setting Qt.UserRole of an
+    item to a zero-based index marks that base as substituted.
     """
 
     MISMATCH_ROLE = Qt.UserRole + 17
@@ -878,7 +875,6 @@ class SequenceDelegate(QStyledItemDelegate):
         self.font = mono_font(point_size)
         self.metrics = QFontMetricsF(self.font)
         self.advance = self.metrics.horizontalAdvance("G")
-        self._colors = {k: QColor(v) for k, v in BASE_COLORS.items()}
 
     def _sequence(self, index):
         if index.column() not in self.columns:
@@ -894,19 +890,20 @@ class SequenceDelegate(QStyledItemDelegate):
         sequence = self._sequence(index)
         if sequence is None:
             return super().sizeHint(option, index)
+        # The stylesheet pads each cell, so the hint has to cover the glyphs
+        # plus that padding or the view elides a sequence it has room for.
         return QSize(
-            int(self.advance * len(sequence)) + 22, int(self.metrics.height()) + 8
+            int(self.advance * len(sequence)) + 26, int(self.metrics.height()) + 6
         )
 
     def paint(self, painter, option, index):
         sequence = self._sequence(index)
-        if sequence is None:
+        mismatch_at = index.data(self.MISMATCH_ROLE)
+        if sequence is None or mismatch_at is None:
+            # Nothing to mark, so the ordinary text path draws it.
             super().paint(painter, option, index)
             return
 
-        # Let the style draw the row exactly as it would normally, including the
-        # per-gene banding colour and the selection, then paint the bases over
-        # it. Blanking the text is what stops Qt drawing the sequence twice.
         option = QStyleOptionViewItem(option)
         self.initStyleOption(option, index)
         option.text = ""
@@ -915,51 +912,24 @@ class SequenceDelegate(QStyledItemDelegate):
 
         painter.save()
         style.drawControl(QStyle.CE_ItemViewItem, option, painter, widget)
-
         painter.setFont(self.font)
         painter.setRenderHint(QPainter.TextAntialiasing, True)
 
-        mismatch_at = index.data(self.MISMATCH_ROLE)
         baseline = option.rect.y() + (option.rect.height() + self.metrics.ascent()
                                       - self.metrics.descent()) / 2.0
-        x = option.rect.x() + 10.0
-
+        x = option.rect.x() + 8.0
         for position, base in enumerate(sequence):
-            if position == mismatch_at:
+            marked = position == mismatch_at
+            if marked:
                 painter.fillRect(
-                    QRectF(
-                        x - 1.0,
-                        option.rect.y() + 2.0,
-                        self.advance + 2.0,
-                        option.rect.height() - 4.0,
-                    ),
-                    QColor(ACCENT_SOFT if option.state & QStyle.State_Selected
-                           else "#F7E9CE"),
+                    QRectF(x - 1.0, option.rect.y() + 2.0,
+                           self.advance + 2.0, option.rect.height() - 4.0),
+                    QColor("#15171A"),
                 )
-            painter.setPen(self._colors.get(base, self._colors["N"]))
+            painter.setPen(QColor("#FFFFFF" if marked else TEXT))
             painter.drawText(QRectF(x, baseline - self.metrics.ascent(),
                                     self.advance + 2.0, self.metrics.height()),
                              Qt.AlignLeft | Qt.AlignVCenter, base)
             x += self.advance
 
         painter.restore()
-
-
-def sequence_legend():
-    """A four-swatch key for the base colours, so the table needs no caption."""
-    strip = QWidget()
-    layout = QHBoxLayout(strip)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(10)
-    for base in "ACGT":
-        swatch = QLabel(base)
-        swatch.setFont(mono_font(9, QFont.Bold))
-        swatch.setStyleSheet(
-            f"color: {BASE_COLORS[base]}; background: transparent; padding: 0px;"
-        )
-        layout.addWidget(swatch)
-    caption = QLabel("bases")
-    caption.setObjectName("FieldLabel")
-    layout.addWidget(caption)
-    layout.addStretch()
-    return strip

@@ -38,15 +38,16 @@ thousands of candidates down to the handful per gene you will actually order.
 ![The Design guides screen, with search parameters and filters applied to a Zymomonas mobilis assembly](docs/img/design-guides.png)
 
 Filtering runs against the full result set rather than the rows on screen. In
-the run shown above, 249,861 candidate spacers from *Zymomonas mobilis* ZM4
+the run shown above, 249,861 candidate spacers from Zymomonas mobilis ZM4
 reduce to 5,985 guides, which is three per gene across 2,000 genes, each one
 binding a single site in the genome and sitting inside a single gene.
 
 ![The results table, showing spacers coloured by base and banded by gene](docs/img/design-guides-table.png)
 
-Sequence columns are painted one base at a time in the colours alignment viewers
-use, and the rows band by gene, so a block of guides for one locus reads as a
-block rather than as a run of similar-looking strings.
+Sequence is set in plain monospace and the rows band by gene, so a block of
+guides for one locus reads as a block. Nothing in a results table is coloured,
+because every row of perfect matches carries the same four bases in a different
+order and colouring them marks nothing.
 
 **Tune activity** takes those guides and substitutes a single base in each one.
 A perfect-match CRISPRi guide gives one level of repression; a guide carrying
@@ -56,8 +57,10 @@ into a dose series instead of a single on-or-off reagent.
 
 ![The Tune activity screen generating mismatch variants from designed guides](docs/img/tune-activity.png)
 
-The variant table marks the substituted base in each spacer and reports the
-substitution and its predicted activity beside it.
+The variant table inverts the substituted base in each spacer and reports the
+substitution and its predicted activity beside it. That mark is the only thing
+in the interface drawn differently from its neighbours, because it is the only
+thing that differs row to row.
 
 ![The variants table, with the substituted base highlighted in each spacer](docs/img/tune-activity-table.png)
 
@@ -92,7 +95,7 @@ mamba activate crispr_experiment
 python crispr_experiment.py
 ```
 
-The repository ships with the *Zymomonas mobilis* ZM4 assembly in
+The repository ships with the Zymomonas mobilis ZM4 assembly in
 `sequences/GCA_003054575.1.gb`, so you can run the whole pipeline immediately
 without downloading anything.
 
@@ -103,7 +106,7 @@ its own, reads from files or standard input, and writes tab-separated values to
 standard output. Progress and diagnostics go to standard error, so redirecting
 standard output to a file is always safe.
 
-To design guides for *S. pyogenes* Cas9, which recognises NGG downstream of a
+To design guides for S. pyogenes Cas9, which recognises NGG downstream of a
 20 nt spacer:
 
 ```bash
@@ -243,7 +246,7 @@ with the system `sort`, and streamed to standard output.
 
 ## Measured on the bundled genome
 
-The *Zymomonas mobilis* ZM4 assembly that ships with this repository has five
+The Zymomonas mobilis ZM4 assembly that ships with this repository has five
 circular replicons, 2,058,755 bases on the chromosome, and 2,001 annotated
 genes. Designing Cas9 guides against it with a mismatch tolerance of 3 finds
 249,861 distinct spacers and places all of them in about twelve seconds of wall

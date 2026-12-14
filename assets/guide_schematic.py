@@ -209,7 +209,7 @@ class GuideSchematic(QWidget):
         x = left
         baseline = seq_top + metrics.ascent() + 4
         for base in spacer:
-            painter.setPen(QColor(theme.BASE_COLORS.get(base, theme.TEXT)))
+            painter.setPen(QColor(theme.TEXT))
             painter.drawText(QRectF(x, seq_top, advance + 2, metrics.height() + 8),
                              Qt.AlignLeft | Qt.AlignVCenter, base)
             x += advance
@@ -293,12 +293,13 @@ class GuideSchematic(QWidget):
             painter.setFont(seq_font)
             x = rect.x()
             for offset, letter in enumerate(sequence):
-                if offset == position:
+                marked = offset == position
+                if marked:
                     painter.fillRect(
                         QRectF(x - 1, y + 1, advance + 2, row_height - 4),
-                        QColor("#E6E8EB"),
+                        QColor(theme.INK),
                     )
-                painter.setPen(QColor(theme.BASE_COLORS.get(letter, theme.TEXT)))
+                painter.setPen(QColor("#FFFFFF" if marked else theme.TEXT))
                 painter.drawText(QRectF(x, y, advance + 2, row_height),
                                  Qt.AlignLeft | Qt.AlignVCenter, letter)
                 x += advance
