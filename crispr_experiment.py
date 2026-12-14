@@ -69,8 +69,8 @@ class OverviewPage(QWidget):
 
         hero = theme.Card(
             "Worked example",
-            "Guide designed from sequences/GCA_003054575.1.gb. Variants are scored "
-            "at load with assets/mismatch_parameters.csv.",
+            "A guide designed from sequences/GCA_003054575.1.gb, and variants of it "
+            "scored with assets/mismatch_parameters.csv.",
         )
         hero.add(GuideSchematic())
         body_layout.addWidget(hero)
@@ -105,7 +105,7 @@ class OverviewPage(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Barcoder Suite")
+        self.setWindowTitle("Barcoder")
         # Below this the parameter grids start clipping rather than reflowing.
         self.setMinimumSize(1040, 720)
         self.resize(1360, 900)
@@ -162,18 +162,20 @@ class MainWindow(QMainWindow):
                 text=True,
                 check=True,
             )
-            QMessageBox.information(self, "Software updated", result.stdout.strip())
+            QMessageBox.information(
+                self, "Updated", result.stdout.strip() or "Already up to date."
+            )
             restart = QMessageBox.question(
                 self,
-                "Restart to finish",
-                "The update is in place. Restart Barcoder now?",
+                "Restart now?",
+                "The update is in place. It takes effect when Barcoder restarts.",
                 QMessageBox.Yes | QMessageBox.No,
             )
             if restart == QMessageBox.Yes:
                 self.relaunch_app()
         except subprocess.CalledProcessError as e:
             QMessageBox.critical(
-                self, "Update failed", f"git pull reported:\n\n{e.stderr.strip()}"
+                self, "Update failed", e.stderr.strip() or "git pull did not succeed."
             )
         except Exception as e:
             QMessageBox.critical(self, "Update failed", str(e))

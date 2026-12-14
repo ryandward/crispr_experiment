@@ -77,8 +77,8 @@ class AssemblyFinderGUI(QWidget):
             "Request",
         )
         card.title_label.setToolTip(
-            "GCA accessions are GenBank, GCF are RefSeq. NCBI requires a contact "
-            "address; it is stored in config.ini and sent only to NCBI."
+            "GCA accessions are GenBank, GCF are RefSeq. The contact address is "
+            "stored in config.ini and sent only to NCBI."
         )
 
         grid = QGridLayout()
@@ -114,7 +114,7 @@ class AssemblyFinderGUI(QWidget):
         self.run_button.clicked.connect(self.run_script)
         actions.addWidget(self.run_button)
 
-        cleanup_button = QPushButton("Tidy the log")
+        cleanup_button = QPushButton("Forget missing files")
         cleanup_button.setCursor(Qt.PointingHandCursor)
         cleanup_button.clicked.connect(self.cleanup_log)
         actions.addWidget(cleanup_button)
@@ -150,7 +150,7 @@ class AssemblyFinderGUI(QWidget):
         card.add(self.table)
 
         self.empty_label = QLabel(
-            "sequences/ is empty.\nEnter an accession above to download one."
+            "sequences/ is empty.\nEnter an accession above to download a genome."
         )
         self.empty_label.setObjectName("CardNote")
         self.empty_label.setAlignment(Qt.AlignCenter)
@@ -191,7 +191,7 @@ class AssemblyFinderGUI(QWidget):
             QMessageBox.warning(
                 self,
                 "NCBI needs a contact address",
-                "Enter the email address to identify these requests with.",
+                "Enter an email address so NCBI can identify these requests.",
             )
             return
 
@@ -206,7 +206,8 @@ class AssemblyFinderGUI(QWidget):
         self.progress.show()
 
         self.run_button.setEnabled(False)
-        self.status_chip.setText("Downloading…")
+        self.status_chip.show()
+        self.status_chip.setValue("", "Contacting NCBI…")
         self.status_chip.setTone("accent")
 
         self.process = QProcess(self)
@@ -277,7 +278,8 @@ class AssemblyFinderGUI(QWidget):
             QMessageBox.information(
                 self,
                 "Download finished",
-                f"{len(rows)} assembly file(s) saved to sequences/.",
+                f"{len(rows)} {'assembly' if len(rows) == 1 else 'assemblies'} "
+                "saved to sequences/.",
             )
         else:
             self.status_chip.setValue("", "Nothing downloaded")
@@ -410,7 +412,7 @@ class AssemblyFinderGUI(QWidget):
         entries = self.read_log()
         if not entries:
             QMessageBox.information(
-                self, "Nothing to tidy", "There is no download log yet."
+                self, "Nothing to clean", "There is no download log yet."
             )
             return
 
@@ -428,9 +430,10 @@ class AssemblyFinderGUI(QWidget):
         self.load_existing_log()
         QMessageBox.information(
             self,
-            "Log tidied",
-            f"{removed} entry(ies) removed for duplicates or missing files.\n"
-            f"{len(kept)} assembly(ies) remain.",
+            "Log cleaned",
+            f"Removed {removed} "
+            f"{'entry' if removed == 1 else 'entries'} for files that are no "
+            f"longer on disk. {len(kept)} remain.",
         )
 
 

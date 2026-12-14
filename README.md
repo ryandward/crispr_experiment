@@ -6,73 +6,61 @@ with the evidence you need to decide whether to order each one: how many places
 in the genome that spacer binds, which gene it lands in, and how far into that
 gene it sits.
 
-The architectural goal is that every row the program emits should be defensible
-on its own. A guide is not useful because a regular expression matched; it is
-useful because it was aligned back against the genome it came from, counted,
-and placed in a gene. Each stage of the pipeline exists to attach one more piece
-of that evidence to the row, and the output is a tab-separated file at every
-stage so the work drops into an existing analysis without an export step.
+The architectural goal is that every row should be defensible on its own. A
+spacer is worth ordering not because a pattern matched it, but because it was
+aligned back against the genome it came from, counted, and placed in a gene.
+Each stage attaches one more piece of that evidence to the row, and every stage
+reads and writes tab-separated values, so the work drops into an existing
+analysis without an export step.
 
 ![The Barcoder overview, showing a worked example and the pipeline](docs/img/overview.png)
 
-The worked example on that screen is not a mockup. The guide is one Barcoder
-designed from the assembly bundled in `sequences/`, and the variants below it
-are scored when the screen opens, by the same function the command line tools
-call.
+The guide in that worked example was designed from the assembly bundled in
+`sequences/`, and the variants under it are scored when the screen opens, by the
+same function the command line tools call.
 
-The interface states what is loaded and what came back, and nothing else.
-Explanation lives in tooltips and in this file rather than on screen, because a
-caption under every field is read once and scanned past every day after.
-
-## What the three stages do
+## The three stages
 
 Barcoder fetches an annotated assembly from NCBI, designs guides against it, and
-then turns the guides you keep into a graded knockdown series. The stages are
-sequential because each one consumes the previous one's output.
+turns the guides you keep into a graded knockdown series. Each stage consumes
+the previous one's output.
 
-**Design guides** scans both strands of every replicon for spacers that sit next
-to your PAM, aligns all of them back against the genome with Bowtie, and reports
-each alignment with the gene it falls in. The filters then narrow hundreds of
-thousands of candidates down to the handful per gene you will actually order.
+**Design guides** scans both strands of every replicon for spacers beside your
+PAM, aligns all of them back against the genome with Bowtie, and reports each
+alignment with the gene it falls in. The filters then cut hundreds of thousands
+of candidates down to the few per gene you will order.
 
 ![The Design guides screen, with search parameters and filters applied to a Zymomonas mobilis assembly](docs/img/design-guides.png)
 
-Filtering runs against the full result set rather than the rows on screen. In
-the run shown above, 249,861 candidate spacers from Zymomonas mobilis ZM4
-reduce to 5,985 guides, which is three per gene across 2,000 genes, each one
-binding a single site in the genome and sitting inside a single gene.
+Filters run against the full result set, not the rows on screen. In the run
+above, 249,861 candidate spacers from Zymomonas mobilis ZM4 reduce to 5,985
+guides: three per gene across 2,000 genes, each binding one site in the genome
+and sitting inside one gene.
 
-![The results table, showing spacers coloured by base and banded by gene](docs/img/design-guides-table.png)
+![The results table, with sequence in plain monospace and rows banded by gene](docs/img/design-guides-table.png)
 
-Sequence is set in plain monospace and the rows band by gene, so a block of
-guides for one locus reads as a block. Nothing in a results table is coloured,
-because every row of perfect matches carries the same four bases in a different
-order and colouring them marks nothing.
+Rows band by gene, so a block of guides for one locus reads as a block.
 
-**Tune activity** takes those guides and substitutes a single base in each one.
-A perfect-match CRISPRi guide gives one level of repression; a guide carrying
-one mismatch gives less, by an amount the position and the identity of the
-substitution predict. Asking for a spread of predicted activities turns one gene
-into a dose series instead of a single on-or-off reagent.
+**Tune activity** substitutes a single base in each guide. A perfect-match
+CRISPRi guide gives one level of repression; a guide carrying one mismatch gives
+less, by an amount the position and identity of the substitution predict. Asking
+for a spread of predicted activities turns one gene into a dose series rather
+than a single on-or-off reagent.
 
 ![The Tune activity screen generating mismatch variants from designed guides](docs/img/tune-activity.png)
 
-In the variant table every base a variant shares with its parent guide is
-dimmed, which leaves the substituted one as the only dark glyph in the row. The
-substitution and its predicted activity are reported beside it. Reading down the
-column, that dark letter walks away from the PAM as the predicted activity
-rises.
+Every base a variant shares with its parent guide is dimmed, leaving the
+substituted one as the only dark glyph in the row, with the substitution and its
+predicted activity beside it.
 
-![The variants table, with the substituted base highlighted in each spacer](docs/img/tune-activity-table.png)
+![The variants table, with shared bases dimmed and the substituted base dark](docs/img/tune-activity-table.png)
 
-Reading down that table shows the effect the model encodes: a mismatch far from
-the PAM barely changes the predicted activity, and one immediately beside the
-PAM costs the most.
+Reading down the column shows what the model encodes: the dark letter walks away
+from the PAM as predicted activity rises, because a mismatch far from the PAM
+barely costs anything and one beside it costs the most.
 
-**Fetch genomes** downloads assemblies by accession and puts them in
-`sequences/`. It also lists whatever is already in that directory, including
-files you copied in yourself, because a genome Barcoder did not download is just
-as usable.
+**Fetch genomes** downloads assemblies by accession into `sequences/`, and lists
+whatever is already in that directory, including files you put there yourself.
 
 ![The Fetch genomes screen listing the bundled assembly](docs/img/fetch-genomes.png)
 
@@ -250,11 +238,10 @@ with the system `sort`, and streamed to standard output.
 The Zymomonas mobilis ZM4 assembly that ships with this repository has five
 circular replicons, 2,058,755 bases on the chromosome, and 2,001 annotated
 genes. Designing Cas9 guides against it with a mismatch tolerance of 3 finds
-249,861 distinct spacers and places all of them in about twelve seconds of wall
-clock time on a 32 core desktop, half of whose cores Bowtie uses by default.
-Filtering that set to guides with a
-single genomic site, a single gene, full overlap with the gene body and a start
-within the first 400 bases leaves 5,985 guides covering 2,000 genes.
+249,861 distinct spacers and places all of them in about twelve seconds on a
+32 core desktop, half of whose cores Bowtie uses by default. Filtering that set
+to guides with one genomic site, one gene, full overlap with the gene body and a
+start within the first 400 bases leaves 5,985 guides covering 2,000 genes.
 
 The same pipeline has been run on genomes three orders of magnitude larger,
 including a 900 Mb plant assembly with more than 30 million candidate sites,
@@ -274,7 +261,7 @@ drives lives in `assets/`:
 - `assets/assembly_finder.py` - NCBI downloads
 - `assets/theme.py` - the suite's palette, type and shared widgets
 - `assets/guide_schematic.py` - the drawing on the overview screen
-- `assets/*_gui.py` - one page per tool
+- `assets/*_gui.py` - one screen per tool
 - `sequences/` - where assemblies are kept, with one included
 
 ## Known rough edges
@@ -287,7 +274,7 @@ The Cas9 path and the general path are separate scripts rather than one script
 with a flag. They have diverged slightly, and the Cas9 path is the one that
 reverse complements results back into ordering orientation.
 
-The off-target check on the Tune activity page keeps variants that still bind
-exactly one site inside exactly one gene, which is strict. Variants are dropped
-silently from the table, and the full list of what was dropped and why is printed
-to the console.
+The off-target check on Tune activity keeps only variants that still bind one
+site inside one gene, which is strict. Dropped variants disappear from the table
+without explanation there; the full list of what went and why is printed to the
+console.

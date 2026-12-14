@@ -91,7 +91,7 @@ class MismatchDesignerGUI(QWidget):
 
     def build_input_card(self):
         card = theme.Card(
-            "Input",
+            "Source guides",
             step=1,
         )
         card.title_label.setToolTip(
@@ -121,7 +121,7 @@ class MismatchDesignerGUI(QWidget):
         grid.addWidget(params_btn, 1, 2)
 
         self.genes_file_input = QLineEdit()
-        self.genes_file_input.setPlaceholderText("Optional: a file of gene names")
+        self.genes_file_input.setPlaceholderText("Optional: load gene names from a file")
         genes_browse_btn = QPushButton("Browse")
         genes_browse_btn.clicked.connect(self.load_genes_with_preview)
         grid.addWidget(theme.field_label("Target genes"), 2, 0)
@@ -249,8 +249,8 @@ class MismatchDesignerGUI(QWidget):
             "Variants",
         )
         card.title_label.setToolTip(
-            "The substituted base is marked in each spacer. Lower predicted "
-            "activity means weaker repression."
+            "Bases shared with the parent guide are dimmed, so the substituted one "
+            "is the dark glyph. Lower predicted activity means weaker repression."
         )
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -324,7 +324,7 @@ class MismatchDesignerGUI(QWidget):
             QMessageBox.warning(
                 self,
                 "Missing input",
-                "A guides file, a weights file and at least one gene are all required.",
+                "Choose a guides file and a weights file, and name at least one gene.",
             )
             return
 
@@ -360,7 +360,7 @@ class MismatchDesignerGUI(QWidget):
             selected = pd.concat(selected) if selected else data.iloc[0:0]
             if selected.empty:
                 raise ValueError(
-                    "None of those genes matched a perfect-match guide in this file."
+                    "No perfect-match guide in that file belongs to any of those genes."
                 )
 
             progress.setLabelText("Scoring substitutions…")
@@ -539,8 +539,8 @@ class MismatchDesignerGUI(QWidget):
             QMessageBox.information(
                 self,
                 "Off-target check finished",
-                f"{after:,} variants still hit a single site inside one gene.\n"
-                f"{before - after:,} were dropped. The console lists each one.",
+                f"Kept {after:,}. Dropped {before - after:,}, listed on the "
+                "console.",
             )
 
         except Exception as e:

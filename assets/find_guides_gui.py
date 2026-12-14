@@ -177,8 +177,8 @@ class FindGuidesGUI(QWidget):
             step=1,
         )
         card.title_label.setToolTip(
-            "Circular topology is read from the GenBank file. Targets spanning "
-            "the origin keep their coordinates."
+            "Topology is read from the GenBank file. A target spanning the origin "
+            "of a circular replicon keeps its coordinates."
         )
 
         genome_row = QHBoxLayout()
@@ -282,7 +282,7 @@ class FindGuidesGUI(QWidget):
         checks = QHBoxLayout()
         checks.setSpacing(20)
         self.offtarget_filter = QCheckBox("Single site in the genome")
-        self.no_overlapping_genes_filter = QCheckBox("Touches one gene only")
+        self.no_overlapping_genes_filter = QCheckBox("Single gene")
         self.no_overlapping_guides_filter = QCheckBox("No overlapping guides")
         for box in (
             self.offtarget_filter,
@@ -441,7 +441,7 @@ class FindGuidesGUI(QWidget):
         footer.addWidget(self.load_more_btn)
         footer.addWidget(self.load_all_btn)
         footer.addStretch()
-        self.showing_label = QLabel("Run a search to see guides here.")
+        self.showing_label = QLabel("No guides yet.")
         self.showing_label.setObjectName("CardNote")
         footer.addWidget(self.showing_label)
         card.add(footer)
@@ -507,7 +507,7 @@ class FindGuidesGUI(QWidget):
         barcode_length = self.barcode_edit.text().strip()
         if not pam or not barcode_length:
             QMessageBox.warning(
-                self, "Missing settings", "A PAM and a spacer length are both required."
+                self, "Missing settings", "Enter a PAM and a spacer length."
             )
             return
 
@@ -585,7 +585,7 @@ class FindGuidesGUI(QWidget):
             QMessageBox.critical(
                 self,
                 "No guides returned",
-                "The search produced no readable output. The console holds the "
+                "Nothing readable came back from the search. The console has the "
                 f"details.\n\n{e}",
             )
             return
@@ -598,7 +598,7 @@ class FindGuidesGUI(QWidget):
             QMessageBox.information(
                 self,
                 "No guides found",
-                "Nothing in this genome matches that PAM and spacer length.",
+                "No spacer in this genome matches that PAM at that length.",
             )
             return
 
@@ -676,7 +676,7 @@ class FindGuidesGUI(QWidget):
         progress.setValue(55)
 
         if self.no_overlapping_guides_filter.isChecked() and not data.empty:
-            progress.setLabelText("Removing guides that overlap each other…")
+            progress.setLabelText("Removing overlapping guides…")
             try:
                 guide_length = int(self.barcode_edit.text().strip())
             except ValueError:
@@ -696,7 +696,7 @@ class FindGuidesGUI(QWidget):
 
         limit = self.guides_per_gene.value()
         if limit > 0 and not data.empty:
-            progress.setLabelText("Choosing guides per gene…")
+            progress.setLabelText("Selecting guides per gene…")
             method = self.guide_selection_method.currentText()
             chosen = []
             for _, group in data.groupby("locus_tag"):
