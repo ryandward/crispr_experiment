@@ -1,365 +1,281 @@
-import sys
+"""Barcoder Suite: the desktop front end for the CRISPR guide design toolkit.
+
+The window is a fixed navigation rail beside a stack of tool pages. Every tool
+stays one click away at all times, and each page states what it does in its own
+header, so the suite can be learned without a manual.
+"""
+
 import os
+import subprocess
+import sys
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QApplication,
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
-    QPushButton,
-    QLabel,
-    QStackedWidget,
-    QStyle,
-    QLineEdit,
-    QMessageBox,
+    QButtonGroup,
+    QFrame,
     QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt5.QtGui import QIcon, QPixmap, QPalette, QColor
-from PyQt5.QtCore import Qt
-from assets.targets_gui import BarcodeTargetSeekerGUI  # We'll move your existing GUI here
-from assets.find_guides_gui import FindGuidesGUI  # 1) Import
-from assets.assembly_finder_gui import AssemblyFinderGUI  # New import
-from assets.design_mismatches_spy_gui import MismatchDesignerGUI  # New import
 
-# Configure and start process
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
+
+from assets import theme
+from assets.assembly_finder_gui import AssemblyFinderGUI
+from assets.design_mismatches_spy_gui import MismatchDesignerGUI
+from assets.find_guides_gui import FindGuidesGUI
+from assets.guide_schematic import GuideSchematic
+
 os.environ["COLUMNS"] = str(120)
+
+REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
+
+
+class NavRail(QFrame):
+    """The permanent left rail. It owns navigation; pages never navigate."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("NavRail")
+        self.setFixedWidth(228)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 24, 0, 16)
+        layout.setSpacing(0)
+
+        wordmark = QLabel("Barcoder")
+        wordmark.setObjectName("NavWordmark")
+        wordmark.setContentsMargins(18, 0, 18, 0)
+        layout.addWidget(wordmark)
+
+        tagline = QLabel("CRISPR guide design")
+        tagline.setObjectName("NavTagline")
+        tagline.setContentsMargins(18, 2, 18, 0)
+        layout.addWidget(tagline)
+
+        layout.addSpacing(26)
+
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        self._layout = layout
+
+    def add_group(self, label):
+        heading = QLabel(label)
+        heading.setObjectName("NavGroup")
+        heading.setContentsMargins(0, 10, 0, 6)
+        self._layout.addWidget(heading)
+
+    def add_item(self, label, index, on_click):
+        button = QPushButton(label)
+        button.setCheckable(True)
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(lambda: on_click(index))
+        self.group.addButton(button, index)
+        self._layout.addWidget(button)
+        return button
+
+    def finish(self, footnote):
+        self._layout.addStretch()
+        note = QLabel(footnote)
+        note.setObjectName("NavFootnote")
+        note.setContentsMargins(18, 0, 18, 0)
+        note.setWordWrap(True)
+        self._layout.addWidget(note)
+
+    def select(self, index):
+        button = self.group.button(index)
+        if button is not None:
+            button.setChecked(True)
+
+
+class OverviewPage(QWidget):
+    """What the suite is for, and the order the tools are meant to be used in.
+
+    The stages really are sequential, so they are numbered; a variant library
+    cannot be designed before the guides it varies exist.
+    """
+
+    STAGES = [
+        (
+            "Fetch a genome",
+            "Pull an annotated assembly straight from NCBI by accession, or point "
+            "the suite at a GenBank file you already have. Circular replicons are "
+            "recognised from the file, not assumed.",
+        ),
+        (
+            "Design guides",
+            "Find every spacer in the genome next to your PAM, align all of them "
+            "back against it to count off-target sites, and attach each one to the "
+            "gene it lands in with its offset into that gene.",
+        ),
+        (
+            "Tune activity",
+            "Take the guides you kept and generate single-base mismatch variants "
+            "across a predicted activity range, so one gene gets a knockdown series "
+            "rather than a single on/off reagent.",
+        ),
+    ]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        page = QVBoxLayout(self)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(0)
+        page.addWidget(
+            theme.page_header(
+                "A guide library, end to end",
+                "Barcoder turns an annotated genome into an ordered set of CRISPRi "
+                "spacers, with the off-target and gene-context evidence attached to "
+                "every row it gives you.",
+            )
+        )
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(28, 24, 28, 28)
+        body_layout.setSpacing(16)
+
+        hero = theme.Card(
+            "A guide, and the series built from it",
+            "Drawn from the Zymomonas mobilis assembly that ships with the "
+            "repository. The variants below are scored as you look at them, by the "
+            "same function the command line tools use.",
+        )
+        hero.add(GuideSchematic())
+        body_layout.addWidget(hero)
+
+        stages = QHBoxLayout()
+        stages.setSpacing(16)
+        for number, (title, text) in enumerate(self.STAGES, start=1):
+            card = theme.Card(title, text, step=number)
+            card.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+            stages.addWidget(card, 1)
+        body_layout.addLayout(stages)
+
+        note = QLabel(
+            "Guides are written as tab-separated values at every stage, so the "
+            "suite drops into an existing analysis without an export step."
+        )
+        note.setObjectName("CardNote")
+        note.setWordWrap(True)
+        body_layout.addWidget(note)
+
+        body_layout.addStretch()
+        scroll.setWidget(body)
+        page.addWidget(scroll, 1)
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Barcoder Suite")
-        # self.setGeometry(100, 100, 600, 600)
+        # Below this the parameter grids start clipping rather than reflowing.
+        self.setMinimumSize(1040, 720)
+        self.resize(1360, 900)
 
-        # Try to load icon if it exists
-        icon_path = os.path.join(
-            os.path.abspath(os.path.dirname(__file__)), "assets", "barcoder_icon.png"
-        )
+        icon_path = os.path.join(REPO_ROOT, "assets", "barcoder_icon.png")
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
-        else:
-            print(f"Icon not found at: {icon_path}")
 
-        # Create stacked widget to handle different pages
+        root = QWidget()
+        root_layout = QHBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
         self.stacked_widget = QStackedWidget()
-        self.setCentralWidget(self.stacked_widget)
+        self.stacked_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        # Create and add pages
-        self.welcome_page = self.create_welcome_page()
-        # self.targets_page = BarcodeTargetSeekerGUI()
-        self.find_guides_page = FindGuidesGUI()  # 2) Instantiate
-        self.assembly_page = AssemblyFinderGUI()  # Create new page
-        self.mismatch_designer_page = MismatchDesignerGUI()  # Add new page instance
+        self.overview_page = OverviewPage()
+        self.find_guides_page = FindGuidesGUI()
+        self.mismatch_designer_page = MismatchDesignerGUI()
+        self.assembly_page = AssemblyFinderGUI()
 
-        self.stacked_widget.addWidget(self.welcome_page)
-        # self.stacked_widget.addWidget(self.targets_page)
-        self.stacked_widget.addWidget(self.find_guides_page)
-        self.stacked_widget.addWidget(self.assembly_page)
-        self.stacked_widget.addWidget(self.mismatch_designer_page)  # Add to stack
+        for page in (
+            self.overview_page,
+            self.find_guides_page,
+            self.mismatch_designer_page,
+            self.assembly_page,
+        ):
+            self.stacked_widget.addWidget(page)
 
-        # Start with welcome page
-        self.stacked_widget.setCurrentWidget(self.welcome_page)
+        self.rail = NavRail()
+        self.rail.add_group("Workflow")
+        self.rail.add_item("Overview", 0, self.show_page)
+        self.rail.add_item("Design guides", 1, self.show_page)
+        self.rail.add_item("Tune activity", 2, self.show_page)
+        self.rail.add_group("Data")
+        self.rail.add_item("Fetch genomes", 3, self.show_page)
+        self.rail.add_group("Software")
+        self.update_button = self.rail.add_item("Check for updates", -1, lambda _: None)
+        self.update_button.setCheckable(False)
+        self.update_button.clicked.connect(self.perform_git_pull)
+        self.rail.finish("Guide design for bacterial CRISPRi.\nTab-separated in, tab-separated out.")
 
-    def create_welcome_page(self):
-        page = QWidget()
-        layout = QVBoxLayout()
+        root_layout.addWidget(self.rail)
+        root_layout.addWidget(self.stacked_widget, 1)
+        self.setCentralWidget(root)
 
-        # Create top button row
-        top_buttons = QHBoxLayout()
+        self.show_page(0)
 
-        # Relaunch button on the left
-        relaunch_btn = QPushButton("Relaunch Application")
-        relaunch_btn.clicked.connect(self.relaunch_app)
-        relaunch_btn.setStyleSheet(
-            """
-            QPushButton {
-                background-color: #6c757d;
-                color: white;
-                padding: 10px;
-                border-radius: 4px;
-                font-weight: bold;
-                max-width: 200px;
-            }
-            QPushButton:hover {
-                background-color: #5a6268;
-            }
-        """
-        )
-        top_buttons.addWidget(relaunch_btn, alignment=Qt.AlignLeft)
-
-        # Add stretch to push buttons to opposite sides
-        top_buttons.addStretch()
-
-        # Git Pull button on the right
-        git_pull_btn = QPushButton("Update Software (Git Pull)")
-        git_pull_btn.clicked.connect(self.perform_git_pull)
-        git_pull_btn.setStyleSheet(
-            """
-            QPushButton {
-                background-color: #6c757d;
-                color: white;
-                padding: 10px;
-                border-radius: 4px;
-                font-weight: bold;
-                max-width: 200px;
-            }
-            QPushButton:hover {
-                background-color: #5a6268;
-            }
-        """
-        )
-        top_buttons.addWidget(git_pull_btn, alignment=Qt.AlignRight)
-
-        # Add the top button row to main layout
-        layout.addLayout(top_buttons)
-
-        # Create a container widget for buttons with center alignment
-        button_container = QWidget()
-        button_layout = QVBoxLayout(button_container)
-        button_layout.setAlignment(Qt.AlignCenter)
-
-        # Main Tools Section
-        main_tools_label = QLabel("Main Tools")
-        main_tools_label.setStyleSheet(
-            "font-size: 18px; font-weight: bold; margin: 15px 0; color: #212529;"
-        )
-        main_tools_label.setAlignment(Qt.AlignCenter)
-        button_layout.addWidget(main_tools_label)
-
-        # Main tool buttons
-        find_guides_btn = self.create_tool_button(
-            "Design New Guides",
-            "Design new CRISPR-type barcodes from scratch using your genome sequence.",
-            lambda: self.stacked_widget.setCurrentWidget(self.find_guides_page),
-        )
-        button_layout.addWidget(find_guides_btn, 0, Qt.AlignCenter)
-
-        mismatch_btn = self.create_tool_button(
-            "Design Guide Mismatches",
-            "Generate mismatched variants of existing CRISPR guides to create barcodes.",
-            lambda: self.stacked_widget.setCurrentWidget(self.mismatch_designer_page),
-        )
-        button_layout.addWidget(mismatch_btn, 0, Qt.AlignCenter)
-
-        # Extra Tools Section
-        extra_tools_label = QLabel("Extra Tools")
-        extra_tools_label.setStyleSheet(
-            "font-size: 18px; font-weight: bold; margin: 15px 0; color: #666666;"
-        )
-        extra_tools_label.setAlignment(Qt.AlignCenter)
-        button_layout.addWidget(extra_tools_label)
-
-        # targets_btn = self.create_tool_button(
-        #     "Identify Guide Targets",
-        #     "For use with existing guides: Analyze where guides from other sources might target in your genome.",
-        #     lambda: self.stacked_widget.setCurrentWidget(self.targets_page),
-        # )
-        # button_layout.addWidget(targets_btn, 0, Qt.AlignCenter)
-
-        assembly_btn = self.create_tool_button(
-            "Assembly Finder",
-            "Download sequences from NCBI by accession number.",
-            lambda: self.stacked_widget.setCurrentWidget(self.assembly_page),
-        )
-        button_layout.addWidget(assembly_btn, 0, Qt.AlignCenter)
-
-        # Add the button container to the main layout
-        layout.addWidget(button_container)
-
-        # Add stretch to push everything to the top
-        layout.addStretch()
-
-        page.setLayout(layout)
-        return page
+    def show_page(self, index):
+        self.stacked_widget.setCurrentIndex(index)
+        self.rail.select(index)
 
     def perform_git_pull(self):
         try:
-            import subprocess
-
             result = subprocess.run(
-                ["git", "pull"], capture_output=True, text=True, check=True
+                ["git", "pull"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
             )
-            QMessageBox.information(
-                self,
-                "Git Pull Complete",
-                f"Successfully updated software:\n{result.stdout}",
-            )
-            # Recommend restart
+            QMessageBox.information(self, "Software updated", result.stdout.strip())
             restart = QMessageBox.question(
                 self,
-                "Restart Required",
-                "Software has been updated. Would you like to restart the application?",
+                "Restart to finish",
+                "The update is in place. Restart Barcoder now?",
                 QMessageBox.Yes | QMessageBox.No,
             )
             if restart == QMessageBox.Yes:
-                QApplication.quit()
-                subprocess.Popen([sys.executable] + sys.argv)
+                self.relaunch_app()
         except subprocess.CalledProcessError as e:
             QMessageBox.critical(
-                self, "Git Pull Failed", f"Failed to update software:\n{e.stderr}"
+                self, "Update failed", f"git pull reported:\n\n{e.stderr.strip()}"
             )
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"An error occurred:\n{str(e)}")
-
-    def create_tool_button(self, title, description, callback):
-        # Custom button with adjusted size
-        button = QPushButton()
-        button.setFixedWidth(400)  # Fixed width
-        button.setMinimumHeight(120)  # Minimum height, will expand if needed
-        button.clicked.connect(callback)
-
-        # Create a container widget
-        container = QWidget()
-        layout = QVBoxLayout(container)
-        layout.setSpacing(4)  # Reduced spacing
-        layout.setContentsMargins(10, 10, 10, 10)  # Reduced margins
-
-        # Title with larger font
-        title_label = QLabel(title)
-        title_label.setStyleSheet(
-            """
-            font-weight: bold;
-            font-size: 16px;
-            color: #212529;
-            background: transparent;
-        """
-        )
-        title_label.setWordWrap(True)
-
-        # Description with proper wrapping
-        desc_label = QLabel(description)
-        desc_label.setStyleSheet(
-            """
-            color: #666;
-            font-size: 12px;
-            background: transparent;
-        """
-        )
-        desc_label.setWordWrap(True)
-        desc_label.setFixedWidth(360)  # Leave margin for padding
-
-        layout.addWidget(title_label)
-        layout.addWidget(desc_label)
-        layout.addStretch()  # Push content to top
-
-        # Set the container as the button's content
-        button.setLayout(layout)
-
-        # Update button style
-        button.setStyleSheet(
-            """
-            QPushButton {
-                background-color: #f8f9fa;
-                border: 1px solid #dee2e6;
-                border-radius: 6px;
-                text-align: left;
-                padding: 12px;
-            }
-            QPushButton:hover {
-                background-color: #e9ecef;
-                border-color: #ced4da;
-            }
-        """
-        )
-
-        return button
+            QMessageBox.critical(self, "Update failed", str(e))
 
     def relaunch_app(self):
-        """Relaunch the application"""
         try:
-            import subprocess
-
-            QApplication.quit()
             subprocess.Popen([sys.executable] + sys.argv)
+            QApplication.quit()
         except Exception as e:
-            QMessageBox.critical(
-                self, "Error", f"Failed to relaunch application:\n{str(e)}"
-            )
-            # If relaunch fails, don't quit the current instance
-            return
+            QMessageBox.critical(self, "Restart failed", str(e))
 
 
 def main():
-    # Force light mode based on platform
-    if sys.platform.startswith("win"):
-        sys.argv += ["-platform", "windows:darkmode=1"]
-    elif sys.platform.startswith("darwin"):  # macOS
-        sys.argv += ["-platform", "cocoa:darkmode=1"]
-    else:  # Linux and others
-        sys.argv += ["-platform", "xcb:darkmode=1"]
-
-    # Enable High DPI support
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
 
     app = QApplication(sys.argv)
-    app.setStyle("Fusion")
-
-    # Force light theme palette
-    palette = QPalette()
-    palette.setColor(QPalette.Window, QColor("#FFFFFF"))
-    palette.setColor(QPalette.WindowText, QColor("#000000"))
-    palette.setColor(QPalette.Base, QColor("#FFFFFF"))
-    palette.setColor(QPalette.AlternateBase, QColor("#F5F5F5"))
-    palette.setColor(QPalette.ToolTipBase, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ToolTipText, QColor("#000000"))
-    palette.setColor(QPalette.Text, QColor("#000000"))
-    palette.setColor(QPalette.Button, QColor("#F0F0F0"))
-    palette.setColor(QPalette.ButtonText, QColor("#000000"))
-    palette.setColor(QPalette.BrightText, QColor("#FF0000"))
-    palette.setColor(QPalette.Link, QColor("#0000FF"))
-    palette.setColor(QPalette.Highlight, QColor("#308CC6"))
-    palette.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
-
-    # Force the palette on the entire application
-    app.setPalette(palette)
-
-    # Set application-wide stylesheet to ensure light theme
-    app.setStyleSheet(
-        """
-        QWidget {
-            background-color: #ffffff;
-            color: #000000;
-        }
-        QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit {
-            background-color: #ffffff;
-            color: #000000;
-            border: 1px solid #dee2e6;
-        }
-        QLabel { 
-            color: #212529;
-            background-color: transparent;
-        }
-        QPushButton {
-            background-color: #f8f9fa;
-            color: #000000;
-        }
-        QPushButton:hover {
-            background-color: #e9ecef;
-        }
-        QTableWidget {
-            background-color: #ffffff;
-            color: #000000;
-        }
-        QHeaderView::section {
-            background-color: #f8f9fa;
-            color: #000000;
-        }
-        QComboBox QAbstractItemView {
-            background-color: #ffffff;
-            color: #000000;
-        }
-        QMessageBox {
-            background-color: #ffffff;
-        }
-        QProgressDialog {
-            background-color: #ffffff;
-        }
-    """
-    )
+    theme.apply_theme(app)
 
     window = MainWindow()
     window.show()
-
     sys.exit(app.exec_())
 
 

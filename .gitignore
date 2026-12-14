@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+
+# Written by the application at runtime, not part of the repository.
+config.ini
+download_log.tsv
+
+# Output files, which land in the repository root by default.
+guides.tsv
+variants.tsv
+*_guides.tsv
+mismatches.tsv
+
+# Assemblies you download. The bundled example is tracked explicitly.
+sequences/*
+!sequences/GCA_003054575.1.gb

@@ -185,8 +185,8 @@ def main(args):
 
         result = subprocess.run(
             [
-                "python",
-                "assets/targets.py",
+                sys.executable,
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "targets.py"),
                 sgRNA_fasta_file_name,
                 args.genome_file,
                 args.pam,

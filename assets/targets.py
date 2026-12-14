@@ -1032,6 +1032,17 @@ def main(args):
                 sorted_file.close()
 
                 try:
+                    # The header must never enter the sort: `sort` compares it
+                    # against the data like any other line and files it under
+                    # whatever its chromosome column happens to be, which leaves
+                    # the column names buried mid-file and the first data row
+                    # standing in as the header for every downstream reader.
+                    # Emit the header directly, then sort the body alone.
+                    with open(output_file.name, "r") as f:
+                        header_line = f.readline()
+                    sys.stdout.write(header_line)
+                    sys.stdout.flush()
+
                     # Use system sort: -k5,5 (chromosome) -k9,9n (tar_start numeric) -k10,10n (tar_end numeric)
                     sort_cmd = [
                         "sort",
@@ -1040,11 +1051,18 @@ def main(args):
                         "-k5,5",  # Sort by chromosome (5th column)
                         "-k9,9n",  # Then by tar_start numerically (9th column)
                         "-k10,10n",  # Then by tar_end numerically (10th column)
-                        output_file.name,
                     ]
 
+                    body = subprocess.Popen(
+                        ["tail", "-n", "+2", output_file.name],
+                        stdout=subprocess.PIPE,
+                    )
                     with open(sorted_file.name, "w") as f:
-                        subprocess.run(sort_cmd, stdout=f, check=True)
+                        subprocess.run(
+                            sort_cmd, stdin=body.stdout, stdout=f, check=True
+                        )
+                    body.stdout.close()
+                    body.wait()
 
                     # Stream the sorted file to stdout
                     with open(sorted_file.name, "r") as f:
@@ -1059,8 +1077,10 @@ def main(args):
                         f"[yellow]Warning: Could not sort results: {sort_error}[/yellow]"
                     )
                     console.log("Outputting unsorted results...")
-                    # Fallback to unsorted output
+                    # Fallback to unsorted output. The header already went to
+                    # stdout above, so skip it here rather than repeat it.
                     with open(output_file.name, "r") as f:
+                        f.readline()
                         for line in f:
                             sys.stdout.write(line)
 

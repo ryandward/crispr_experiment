@@ -121,8 +121,8 @@ def main(args):
         # )
 
         cmd = [
-            "python",
-            "./assets/targets_spy.py",
+            sys.executable,
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "targets_spy.py"),
             sgRNA_fasta_file_name,
             args.genome_file,
             args.pam,
