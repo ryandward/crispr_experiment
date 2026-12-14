@@ -13,12 +13,16 @@ and placed in a gene. Each stage of the pipeline exists to attach one more piece
 of that evidence to the row, and the output is a tab-separated file at every
 stage so the work drops into an existing analysis without an export step.
 
-![The Barcoder overview page, showing a guide on its gene and the knockdown series built from it](docs/img/overview.png)
+![The Barcoder overview, showing a worked example and the pipeline](docs/img/overview.png)
 
-The drawing on that page is not a mockup. The guide is one that Barcoder
+The worked example on that screen is not a mockup. The guide is one Barcoder
 designed from the assembly bundled in `sequences/`, and the variants below it
-are scored when the page opens, by the same function the command line tools
+are scored when the screen opens, by the same function the command line tools
 call.
+
+The interface states what is loaded and what came back, and nothing else.
+Explanation lives in tooltips and in this file rather than on screen, because a
+caption under every field is read once and scanned past every day after.
 
 ## What the three stages do
 
@@ -31,7 +35,7 @@ to your PAM, aligns all of them back against the genome with Bowtie, and reports
 each alignment with the gene it falls in. The filters then narrow hundreds of
 thousands of candidates down to the handful per gene you will actually order.
 
-![The Design guides page, with search parameters and filters applied to a Zymomonas mobilis assembly](docs/img/design-guides.png)
+![The Design guides screen, with search parameters and filters applied to a Zymomonas mobilis assembly](docs/img/design-guides.png)
 
 Filtering runs against the full result set rather than the rows on screen. In
 the run shown above, 249,861 candidate spacers from *Zymomonas mobilis* ZM4
@@ -50,7 +54,7 @@ one mismatch gives less, by an amount the position and the identity of the
 substitution predict. Asking for a spread of predicted activities turns one gene
 into a dose series instead of a single on-or-off reagent.
 
-![The Tune activity page generating mismatch variants from designed guides](docs/img/tune-activity.png)
+![The Tune activity screen generating mismatch variants from designed guides](docs/img/tune-activity.png)
 
 The variant table marks the substituted base in each spacer and reports the
 substitution and its predicted activity beside it.
@@ -66,7 +70,7 @@ PAM costs the most.
 files you copied in yourself, because a genome Barcoder did not download is just
 as usable.
 
-![The Fetch genomes page listing the bundled assembly](docs/img/fetch-genomes.png)
+![The Fetch genomes screen listing the bundled assembly](docs/img/fetch-genomes.png)
 
 ## Installing
 
@@ -265,7 +269,7 @@ drives lives in `assets/`:
 - `assets/mismatch_parameters.csv` - the fitted position and substitution weights
 - `assets/assembly_finder.py` - NCBI downloads
 - `assets/theme.py` - the suite's palette, type and shared widgets
-- `assets/guide_schematic.py` - the drawing on the overview page
+- `assets/guide_schematic.py` - the drawing on the overview screen
 - `assets/*_gui.py` - one page per tool
 - `sequences/` - where assemblies are kept, with one included
 

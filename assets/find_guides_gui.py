@@ -154,21 +154,13 @@ class FindGuidesGUI(QWidget):
         page = QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(0)
-        page.addWidget(
-            theme.page_header(
-                "Design guides",
-                "Find every spacer in a genome that sits next to your PAM, then keep "
-                "the ones that hit a single site and land where you want them in a gene.",
-            )
-        )
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         body = QWidget()
         self.body_layout = QVBoxLayout(body)
-        self.body_layout.setContentsMargins(28, 22, 28, 28)
-        self.body_layout.setSpacing(16)
+        self.body_layout.setContentsMargins(18, 14, 18, 18)
+        self.body_layout.setSpacing(11)
 
         self.body_layout.addWidget(self.build_search_card())
         self.body_layout.addWidget(self.build_filter_card())
@@ -179,10 +171,12 @@ class FindGuidesGUI(QWidget):
 
     def build_search_card(self):
         card = theme.Card(
-            "Search the genome",
-            "Pick an annotated GenBank assembly. Circular replicons are read from "
-            "the file, and targets that wrap the origin keep their coordinates.",
+            "Search",
             step=1,
+        )
+        card.title_label.setToolTip(
+            "Circular topology is read from the GenBank file. Targets spanning "
+            "the origin keep their coordinates."
         )
 
         genome_row = QHBoxLayout()
@@ -210,11 +204,6 @@ class FindGuidesGUI(QWidget):
         preset_row.addStretch()
         card.add(preset_row)
 
-        self.preset_note = QLabel("")
-        self.preset_note.setObjectName("CardNote")
-        self.preset_note.setWordWrap(True)
-        card.add(self.preset_note)
-
         card.add(theme.divider())
 
         grid = QGridLayout()
@@ -232,18 +221,24 @@ class FindGuidesGUI(QWidget):
         self.regulatory_edit = QLineEdit("0")
 
         fields = [
-            ("PAM", self.pam_edit, "IUPAC codes allowed"),
-            ("Spacer length", self.barcode_edit, "bases"),
-            ("Off-target tolerance", self.mismatches_combo, "mismatches searched"),
-            ("PAM position", self.pam_direction_combo, "relative to spacer"),
-            ("Regulatory window", self.regulatory_edit, "bases upstream of a gene"),
+            ("PAM", self.pam_edit,
+             "IUPAC degenerate codes are accepted. V is A, C or G."),
+            ("Spacer length", self.barcode_edit, "Length of the guide, in bases."),
+            ("Off-target tolerance", self.mismatches_combo,
+             "Mismatches Bowtie tolerates when counting other sites a spacer "
+             "could bind. It does not loosen the search for candidates."),
+            ("PAM position", self.pam_direction_combo,
+             "Which side of the spacer the PAM sits on."),
+            ("Regulatory window", self.regulatory_edit,
+             "Bases to extend each gene upstream, so a guide in a promoter is "
+             "attributed to the gene it regulates."),
         ]
         for column, (label, widget, hint) in enumerate(fields):
-            grid.addWidget(theme.field_label(label), 0, column)
+            caption = theme.field_label(label)
+            caption.setToolTip(hint)
+            widget.setToolTip(hint)
+            grid.addWidget(caption, 0, column)
             grid.addWidget(widget, 1, column)
-            hint_label = QLabel(hint)
-            hint_label.setObjectName("CardNote")
-            grid.addWidget(hint_label, 2, column)
             grid.setColumnStretch(column, 1)
         card.add(grid)
 
@@ -274,9 +269,11 @@ class FindGuidesGUI(QWidget):
 
     def build_filter_card(self):
         card = theme.Card(
-            "Refine the set",
-            "Available once a search finishes.",
+            "Filters",
             step=2,
+        )
+        card.title_label.setToolTip(
+            "Applied to the full result set, not to the rows on screen."
         )
         card.setEnabled(False)
 
@@ -458,7 +455,8 @@ class FindGuidesGUI(QWidget):
         spec = self.PRESETS[key]
         for name, button in self.preset_buttons.items():
             button.setChecked(name == key)
-        self.preset_note.setText(spec["note"])
+        for name, button in self.preset_buttons.items():
+            button.setToolTip(self.PRESETS[name]["note"])
 
         locked = key != "custom"
         if locked:
@@ -637,9 +635,6 @@ class FindGuidesGUI(QWidget):
         self.genome_chip.show()
 
         self.filter_card.setEnabled(True)
-        self.filter_card.set_note(
-            "Every filter runs against the full result set, not what is on screen."
-        )
         self.results_card.title_label.setText("Guides")
 
     # ---------------------------------------------------------------- filters

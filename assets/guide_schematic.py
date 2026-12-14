@@ -130,7 +130,7 @@ class GuideSchematic(QWidget):
         self._heading(
             painter,
             rect,
-            "One guide on its gene",
+            "Guide position in gene",
             f"{EXAMPLE['gene']}, locus {EXAMPLE['locus_tag']}, "
             f"on {EXAMPLE['chr']}",
         )
@@ -216,9 +216,9 @@ class GuideSchematic(QWidget):
 
         pam_rect = QRectF(x - 2, seq_top - 1, advance * len(pam) + 6,
                           metrics.height() + 10)
-        painter.fillRect(pam_rect, QColor("#F2E6CC"))
+        painter.fillRect(pam_rect, QColor("#E6E8EB"))
         for base in pam:
-            painter.setPen(QColor("#8A5A0C"))
+            painter.setPen(QColor(theme.TEXT_MUTED))
             painter.drawText(QRectF(x, seq_top, advance + 2, metrics.height() + 8),
                              Qt.AlignLeft | Qt.AlignVCenter, base)
             x += advance
@@ -230,7 +230,7 @@ class GuideSchematic(QWidget):
             Qt.AlignLeft | Qt.AlignVCenter,
             "20 nt spacer",
         )
-        painter.setPen(QColor("#8A5A0C"))
+        painter.setPen(QColor(theme.TEXT_MUTED))
         painter.drawText(
             QRectF(pam_rect.x(), seq_top + metrics.height() + 12, 120, 14),
             Qt.AlignLeft | Qt.AlignVCenter,
@@ -264,8 +264,8 @@ class GuideSchematic(QWidget):
         self._heading(
             painter,
             rect,
-            "The same guide, as a knockdown series",
-            "predicted activity from the bundled weights",
+            "Single-base variants",
+            "predicted activity, 1.00 = perfect match",
         )
 
         if not self.variants:
@@ -296,7 +296,7 @@ class GuideSchematic(QWidget):
                 if offset == position:
                     painter.fillRect(
                         QRectF(x - 1, y + 1, advance + 2, row_height - 4),
-                        QColor("#F7E9CE"),
+                        QColor("#E6E8EB"),
                     )
                 painter.setPen(QColor(theme.BASE_COLORS.get(letter, theme.TEXT)))
                 painter.drawText(QRectF(x, y, advance + 2, row_height),
@@ -336,6 +336,5 @@ class GuideSchematic(QWidget):
         painter.drawText(
             QRectF(rect.x(), top + len(rows) * row_height + 8, rect.width(), 16),
             Qt.AlignLeft | Qt.AlignVCenter,
-            "A mismatch far from the PAM costs almost nothing. One beside it "
-            "costs most.",
+            "Predicted activity falls as the substitution moves toward the PAM.",
         )

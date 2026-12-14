@@ -10,11 +10,11 @@ import subprocess
 import sys
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon
+from PyQt5.QtGui import QFont, QIcon
 from PyQt5.QtWidgets import (
     QApplication,
-    QButtonGroup,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -40,63 +40,6 @@ os.environ["COLUMNS"] = str(120)
 REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
 
 
-class NavRail(QFrame):
-    """The permanent left rail. It owns navigation; pages never navigate."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setObjectName("NavRail")
-        self.setFixedWidth(228)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 24, 0, 16)
-        layout.setSpacing(0)
-
-        wordmark = QLabel("Barcoder")
-        wordmark.setObjectName("NavWordmark")
-        wordmark.setContentsMargins(18, 0, 18, 0)
-        layout.addWidget(wordmark)
-
-        tagline = QLabel("CRISPR guide design")
-        tagline.setObjectName("NavTagline")
-        tagline.setContentsMargins(18, 2, 18, 0)
-        layout.addWidget(tagline)
-
-        layout.addSpacing(26)
-
-        self.group = QButtonGroup(self)
-        self.group.setExclusive(True)
-        self._layout = layout
-
-    def add_group(self, label):
-        heading = QLabel(label)
-        heading.setObjectName("NavGroup")
-        heading.setContentsMargins(0, 10, 0, 6)
-        self._layout.addWidget(heading)
-
-    def add_item(self, label, index, on_click):
-        button = QPushButton(label)
-        button.setCheckable(True)
-        button.setCursor(Qt.PointingHandCursor)
-        button.clicked.connect(lambda: on_click(index))
-        self.group.addButton(button, index)
-        self._layout.addWidget(button)
-        return button
-
-    def finish(self, footnote):
-        self._layout.addStretch()
-        note = QLabel(footnote)
-        note.setObjectName("NavFootnote")
-        note.setContentsMargins(18, 0, 18, 0)
-        note.setWordWrap(True)
-        self._layout.addWidget(note)
-
-    def select(self, index):
-        button = self.group.button(index)
-        if button is not None:
-            button.setChecked(True)
-
-
 class OverviewPage(QWidget):
     """What the suite is for, and the order the tools are meant to be used in.
 
@@ -105,24 +48,9 @@ class OverviewPage(QWidget):
     """
 
     STAGES = [
-        (
-            "Fetch a genome",
-            "Pull an annotated assembly straight from NCBI by accession, or point "
-            "the suite at a GenBank file you already have. Circular replicons are "
-            "recognised from the file, not assumed.",
-        ),
-        (
-            "Design guides",
-            "Find every spacer in the genome next to your PAM, align all of them "
-            "back against it to count off-target sites, and attach each one to the "
-            "gene it lands in with its offset into that gene.",
-        ),
-        (
-            "Tune activity",
-            "Take the guides you kept and generate single-base mismatch variants "
-            "across a predicted activity range, so one gene gets a knockdown series "
-            "rather than a single on/off reagent.",
-        ),
+        ("Fetch a genome", "assembly_finder.py", "accession", "sequences/*.gb"),
+        ("Design guides", "find_guides.py, targets.py", "*.gb", "guides.tsv"),
+        ("Tune activity", "mismatch.py", "guides.tsv", "variants.tsv"),
     ]
 
     def __init__(self, parent=None):
@@ -131,47 +59,43 @@ class OverviewPage(QWidget):
         page = QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(0)
-        page.addWidget(
-            theme.page_header(
-                "A guide library, end to end",
-                "Barcoder turns an annotated genome into an ordered set of CRISPRi "
-                "spacers, with the off-target and gene-context evidence attached to "
-                "every row it gives you.",
-            )
-        )
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         body = QWidget()
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(28, 24, 28, 28)
-        body_layout.setSpacing(16)
+        body_layout.setContentsMargins(18, 14, 18, 18)
+        body_layout.setSpacing(11)
 
         hero = theme.Card(
-            "A guide, and the series built from it",
-            "Drawn from the Zymomonas mobilis assembly that ships with the "
-            "repository. The variants below are scored as you look at them, by the "
-            "same function the command line tools use.",
+            "Worked example",
+            "Guide designed from sequences/GCA_003054575.1.gb. Variants are scored "
+            "at load with assets/mismatch_parameters.csv.",
         )
         hero.add(GuideSchematic())
         body_layout.addWidget(hero)
 
-        stages = QHBoxLayout()
-        stages.setSpacing(16)
-        for number, (title, text) in enumerate(self.STAGES, start=1):
-            card = theme.Card(title, text, step=number)
-            card.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
-            stages.addWidget(card, 1)
-        body_layout.addLayout(stages)
-
-        note = QLabel(
-            "Guides are written as tab-separated values at every stage, so the "
-            "suite drops into an existing analysis without an export step."
-        )
-        note.setObjectName("CardNote")
-        note.setWordWrap(True)
-        body_layout.addWidget(note)
+        pipeline = theme.Card("Pipeline")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(22)
+        grid.setVerticalSpacing(5)
+        for column, heading in enumerate(("Stage", "Runs", "In", "Out")):
+            label = theme.field_label(heading)
+            grid.addWidget(label, 0, column)
+        for row, (stage, runs, takes, makes) in enumerate(self.STAGES, start=1):
+            name = QLabel(stage)
+            name.setFont(theme.ui_font(9, QFont.Bold))
+            grid.addWidget(name, row, 0)
+            for column, value in enumerate((runs, takes, makes), start=1):
+                cell = QLabel(value)
+                cell.setFont(theme.mono_font(9))
+                cell.setStyleSheet(
+                    f"color: {theme.TEXT_MUTED}; background: transparent;"
+                )
+                grid.addWidget(cell, row, column)
+        grid.setColumnStretch(4, 1)
+        pipeline.add(grid)
+        body_layout.addWidget(pipeline)
 
         body_layout.addStretch()
         scroll.setWidget(body)
@@ -191,7 +115,7 @@ class MainWindow(QMainWindow):
             self.setWindowIcon(QIcon(icon_path))
 
         root = QWidget()
-        root_layout = QHBoxLayout(root)
+        root_layout = QVBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
@@ -211,20 +135,15 @@ class MainWindow(QMainWindow):
         ):
             self.stacked_widget.addWidget(page)
 
-        self.rail = NavRail()
-        self.rail.add_group("Workflow")
-        self.rail.add_item("Overview", 0, self.show_page)
-        self.rail.add_item("Design guides", 1, self.show_page)
-        self.rail.add_item("Tune activity", 2, self.show_page)
-        self.rail.add_group("Data")
-        self.rail.add_item("Fetch genomes", 3, self.show_page)
-        self.rail.add_group("Software")
-        self.update_button = self.rail.add_item("Check for updates", -1, lambda _: None)
-        self.update_button.setCheckable(False)
-        self.update_button.clicked.connect(self.perform_git_pull)
-        self.rail.finish("Guide design for bacterial CRISPRi.\nTab-separated in, tab-separated out.")
+        self.strip = theme.TabStrip("Barcoder")
+        self.strip.add_tab("Overview", 0, self.show_page)
+        self.strip.add_tab("Design guides", 1, self.show_page)
+        self.strip.add_tab("Tune activity", 2, self.show_page)
+        self.strip.add_tab("Fetch genomes", 3, self.show_page)
+        self.strip.add_action("Update", self.perform_git_pull)
+        self.strip.finish()
 
-        root_layout.addWidget(self.rail)
+        root_layout.addWidget(self.strip)
         root_layout.addWidget(self.stacked_widget, 1)
         self.setCentralWidget(root)
 
@@ -232,7 +151,7 @@ class MainWindow(QMainWindow):
 
     def show_page(self, index):
         self.stacked_widget.setCurrentIndex(index)
-        self.rail.select(index)
+        self.strip.select(index)
 
     def perform_git_pull(self):
         try:

@@ -72,22 +72,13 @@ class MismatchDesignerGUI(QWidget):
         page = QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(0)
-        page.addWidget(
-            theme.page_header(
-                "Tune activity",
-                "Turn perfect-match guides into a graded series. One substituted base "
-                "sets how much repression a guide gives, and the weights predict how "
-                "much each substitution costs.",
-            )
-        )
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(28, 22, 28, 28)
-        layout.setSpacing(16)
+        layout.setContentsMargins(18, 14, 18, 18)
+        layout.setSpacing(11)
 
         layout.addWidget(self.build_input_card())
         layout.addWidget(self.build_offtarget_card())
@@ -98,10 +89,12 @@ class MismatchDesignerGUI(QWidget):
 
     def build_input_card(self):
         card = theme.Card(
-            "Choose guides to vary",
-            "Takes a TSV from Design guides. Only perfect matches are varied, since "
-            "a variant of an imperfect guide has no defined activity.",
+            "Input",
             step=1,
+        )
+        card.title_label.setToolTip(
+            "A TSV from Design guides. Only perfect matches are varied, since a "
+            "variant of an imperfect guide has no defined activity."
         )
 
         grid = QGridLayout()
@@ -188,9 +181,12 @@ class MismatchDesignerGUI(QWidget):
 
     def build_offtarget_card(self):
         card = theme.Card(
-            "Check the variants against the genome",
-            "Available once variants exist.",
+            "Off-target check",
             step=2,
+        )
+        card.title_label.setToolTip(
+            "Realigns every variant and keeps only those still hitting one site "
+            "inside one gene."
         )
         card.setEnabled(False)
 
@@ -249,8 +245,10 @@ class MismatchDesignerGUI(QWidget):
     def build_results_card(self):
         card = theme.Card(
             "Variants",
-            "The substituted base is marked in each spacer. A lower predicted "
-            "activity means weaker repression.",
+        )
+        card.title_label.setToolTip(
+            "The substituted base is marked in each spacer. Lower predicted "
+            "activity means weaker repression."
         )
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         card.add_header_widget(theme.sequence_legend())
@@ -400,10 +398,6 @@ class MismatchDesignerGUI(QWidget):
 
             self.save_btn.setEnabled(True)
             self.offtarget_card.setEnabled(True)
-            self.offtarget_card.set_note(
-                "Realigns every variant against the genome and keeps only those that "
-                "still hit one site inside one gene."
-            )
             self.generated_chip.show()
             self.generated_chip.setValue(
                 f"{len(self.generated_mismatches):,}",

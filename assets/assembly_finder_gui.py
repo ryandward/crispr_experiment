@@ -59,21 +59,13 @@ class AssemblyFinderGUI(QWidget):
         page = QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(0)
-        page.addWidget(
-            theme.page_header(
-                "Fetch genomes",
-                "Download annotated assemblies from NCBI by accession. Files land in "
-                "sequences/ and are ready for Design guides as they are.",
-            )
-        )
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(28, 22, 28, 28)
-        layout.setSpacing(16)
+        layout.setContentsMargins(18, 14, 18, 18)
+        layout.setSpacing(11)
         layout.addWidget(self.build_request_card())
         layout.addWidget(self.build_library_card())
         layout.addStretch()
@@ -82,10 +74,11 @@ class AssemblyFinderGUI(QWidget):
 
     def build_request_card(self):
         card = theme.Card(
-            "Request assemblies",
-            "GCA accessions come from GenBank, GCF from RefSeq. NCBI asks for an "
-            "email address so it can contact you about heavy usage; it is stored in "
-            "config.ini and sent only to NCBI.",
+            "Request",
+        )
+        card.title_label.setToolTip(
+            "GCA accessions are GenBank, GCF are RefSeq. NCBI requires a contact "
+            "address; it is stored in config.ini and sent only to NCBI."
         )
 
         grid = QGridLayout()
@@ -136,9 +129,8 @@ class AssemblyFinderGUI(QWidget):
     def build_library_card(self):
         card = theme.Card(
             "Genomes on this machine",
-            "Everything in sequences/, whether this tool fetched it or you put it "
-            "there yourself.",
         )
+        card.title_label.setToolTip("Contents of sequences/, fetched or copied in.")
         card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
         self.table = QTableWidget()
@@ -158,8 +150,7 @@ class AssemblyFinderGUI(QWidget):
         card.add(self.table)
 
         self.empty_label = QLabel(
-            "Nothing in sequences/ yet.\nEnter an accession above and Barcoder will "
-            "put the file there."
+            "sequences/ is empty.\nEnter an accession above to download one."
         )
         self.empty_label.setObjectName("CardNote")
         self.empty_label.setAlignment(Qt.AlignCenter)

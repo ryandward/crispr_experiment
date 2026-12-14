@@ -12,15 +12,18 @@ for development and still look correct.
 """
 
 import os
+import re
 
 from PyQt5.QtCore import QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QPainter, QPalette
 from PyQt5.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QFrame,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSizePolicy,
     QStyle,
     QStyledItemDelegate,
@@ -33,52 +36,60 @@ from PyQt5.QtWidgets import (
 # Tokens
 # --------------------------------------------------------------------------
 
-INK = "#0E1621"  # navigation rail, window chrome
-INK_RAISED = "#182333"  # hovered or selected rail items
-INK_LINE = "#253243"  # hairlines drawn on the rail
-INK_TEXT = "#E7EDF5"
-INK_TEXT_MUTED = "#8494A8"
+INK = "#15171A"          # text, and the fill of a primary action
+GRAPHITE = "#30353B"
+TEXT = "#15171A"
+TEXT_MUTED = "#666C75"
+TEXT_FAINT = "#949AA2"
+TEXT_DISABLED = "#B0B5BC"
 
-CANVAS = "#ECEFF3"  # the surface the cards sit on
-PAPER = "#FFFFFF"  # cards, tables, inputs
-WELL = "#F4F6F9"  # recessed areas: read-only fields, table headers
-HAIRLINE = "#DBE0E7"
-HAIRLINE_STRONG = "#C3CAD4"
+CANVAS = "#E8E9EB"        # the surface panels sit on
+PAPER = "#FFFFFF"
+WELL = "#F3F4F6"          # table headers, recessed fields
+HAIRLINE = "#DEE0E3"
+HAIRLINE_STRONG = "#C4C8CE"
 
-TEXT = "#121A24"
-TEXT_MUTED = "#5D6B7C"
-TEXT_FAINT = "#8894A3"
-TEXT_DISABLED = "#A7B1BD"
+# Chrome carries no hue at all. The only colour in the interface is sequence,
+# which is how a reader tells data from furniture at a glance.
+ACCENT = "#15171A"
+ACCENT_SOFT = "#ECEEF1"
+POSITIVE = "#15171A"
+POSITIVE_SOFT = "#F3F4F6"
+CAUTION = "#8C3A2B"
+CAUTION_SOFT = "#F6ECE9"
 
-PRIMARY = "#1B2B45"  # primary action fill
-PRIMARY_HOVER = "#25395A"
-PRIMARY_PRESSED = "#141F33"
-ACCENT = "#C07C14"  # the one warm note: active rail marker, focus, counts
-ACCENT_SOFT = "#FBF2E2"
-POSITIVE = "#1F7A4D"
-POSITIVE_SOFT = "#E8F3ED"
-CAUTION = "#A8442F"
-CAUTION_SOFT = "#FAEBE7"
+# Kept so pages that still name them keep working.
+INK_RAISED = "#30353B"
+INK_LINE = "#DEE0E3"
+INK_TEXT = "#15171A"
+INK_TEXT_MUTED = "#666C75"
+PRIMARY = "#15171A"
+PRIMARY_HOVER = "#30353B"
+PRIMARY_PRESSED = "#000000"
 
-# Alignment-viewer base colours, desaturated enough to read as text at 9pt.
+# Alignment-viewer base colours, the one place hue is allowed.
 BASE_COLORS = {
-    "A": "#2F8558",
-    "C": "#2C62B4",
-    "G": "#A5741A",
-    "T": "#B14A40",
-    "N": "#8894A3",
+    "A": "#1F7A4D",
+    "C": "#1F5FA8",
+    "G": "#9A6B12",
+    "T": "#A83B32",
+    "N": "#949AA2",
 }
 
-RADIUS = 6
-RADIUS_LARGE = 10
+RADIUS = 2
+RADIUS_LARGE = 2
 
 # Font stacks, resolved against what the machine actually has installed.
+# A neo-grotesque, the register of scientific publishing and instrument
+# panels. Deliberately not Inter or a system UI face, which is what every
+# dashboard on the internet already uses.
 _UI_STACK = [
-    "Inter",
-    "Adwaita Sans",
-    "Segoe UI",
-    "Source Sans 3",
-    "Noto Sans",
+    "Helvetica Neue",
+    "Nimbus Sans",
+    "Helvetica",
+    "Helvetica",
+    "Arial",
+    "Liberation Sans",
     "DejaVu Sans",
 ]
 _MONO_STACK = [
@@ -101,13 +112,44 @@ def _icon(name):
 _resolved = {}
 
 
+def _has_upright(family):
+    """True when this family offers a style that is not an oblique."""
+    styles = QFontDatabase().styles(family)
+    return bool(styles) and any("Italic" not in st and "Oblique" not in st
+                                for st in styles)
+
+
 def _resolve(stack, fallback):
-    """Return the first family in `stack` that this machine can render."""
+    """Return the first family in `stack` that this machine can render upright.
+
+    Qt reports some families with a foundry suffix, and the suffixed entries
+    are not interchangeable: URW ships Helvetica split across two of them, one
+    holding only the obliques. Asking for a family without checking that it has
+    an upright style is how every label in the interface ends up italic.
+    """
     key = tuple(stack)
-    if key not in _resolved:
-        available = set(QFontDatabase().families())
-        _resolved[key] = next((f for f in stack if f in available), fallback)
-    return _resolved[key]
+    if key in _resolved:
+        return _resolved[key]
+
+    families = QFontDatabase().families()
+    plain = {}
+    for family in families:
+        plain.setdefault(re.sub(r"\s*\[[^\]]*\]\s*$", "", family), []).append(family)
+
+    chosen = fallback
+    for wanted in stack:
+        if wanted not in plain:
+            continue
+        if _has_upright(wanted):
+            chosen = wanted
+            break
+        upright = next((f for f in plain[wanted] if _has_upright(f)), None)
+        if upright:
+            chosen = upright
+            break
+
+    _resolved[key] = chosen
+    return chosen
 
 
 def ui_family():
@@ -119,8 +161,16 @@ def mono_family():
 
 
 def ui_font(size=10, weight=QFont.Normal, letter_spacing=0.0):
+    # A grotesque like Nimbus Sans ships Regular and Bold and nothing between.
+    # Asking for DemiBold sends Qt looking, and what it finds is the foundry
+    # entry that holds only the obliques, so any emphasis is snapped to Bold.
+    if weight > QFont.Normal:
+        weight = QFont.Bold
     font = QFont(ui_family(), size, weight)
     font.setStyleStrategy(QFont.PreferAntialias)
+    # Without this, a bold request can match a foundry entry that ships only
+    # obliques, and the label comes out slanted.
+    font.setItalic(False)
     if letter_spacing:
         font.setLetterSpacing(QFont.PercentageSpacing, 100 + letter_spacing)
     return font
@@ -129,6 +179,7 @@ def ui_font(size=10, weight=QFont.Normal, letter_spacing=0.0):
 def mono_font(size=10, weight=QFont.Normal):
     font = QFont(mono_family(), size, weight)
     font.setStyleStrategy(QFont.PreferAntialias)
+    font.setItalic(False)
     font.setFixedPitch(True)
     return font
 
@@ -167,7 +218,8 @@ def stylesheet():
         background-color: {CANVAS};
         color: {TEXT};
         font-family: "{ui_family()}";
-        font-size: 10pt;
+        font-size: 9pt;
+        font-style: normal;
     }}
 
     QToolTip {{
@@ -178,83 +230,49 @@ def stylesheet():
         font-size: 9pt;
     }}
 
-    /* ---- the navigation rail -------------------------------------- */
-    #NavRail {{
-        background-color: {INK};
-        border: none;
+    /* ---- top strip -------------------------------------------------- */
+    #TopStrip {{
+        background-color: {PAPER};
+        border-bottom: 1px solid {HAIRLINE_STRONG};
     }}
-    #NavRail QLabel {{
+    #TopStrip QLabel {{ background: transparent; }}
+    #Wordmark {{
+        color: {INK};
+        font-size: 11pt;
+        font-weight: 600;
+        font-style: normal;
+    }}
+    #TabButton {{
         background: transparent;
-        color: {INK_TEXT_MUTED};
-    }}
-    #NavWordmark {{
-        color: {INK_TEXT};
-        font-size: 15pt;
-        font-weight: 600;
-    }}
-    #NavTagline {{
-        color: {INK_TEXT_MUTED};
-        font-size: 9pt;
-    }}
-    #NavGroup {{
-        color: #6E7F94;
-        font-size: 9pt;
-        font-weight: 600;
-        padding: 0px 18px;
-    }}
-    #NavRail QPushButton {{
-        background-color: transparent;
-        color: {INK_TEXT_MUTED};
         border: none;
-        border-left: 3px solid transparent;
-        padding: 10px 16px 10px 15px;
-        text-align: left;
-        font-size: 10pt;
+        border-bottom: 2px solid transparent;
+        color: {TEXT_MUTED};
+        padding: 11px 13px 9px 13px;
+        font-size: 9pt;
     }}
-    #NavRail QPushButton:hover {{
-        background-color: {INK_RAISED};
-        color: {INK_TEXT};
-    }}
-    #NavRail QPushButton:checked {{
-        background-color: {INK_RAISED};
-        color: {INK_TEXT};
-        border-left: 3px solid {ACCENT};
+    #TabButton:hover {{ color: {INK}; }}
+    #TabButton:checked {{
+        color: {INK};
+        border-bottom: 2px solid {INK};
         font-weight: 600;
+        font-style: normal;
     }}
-    #NavFootnote {{
-        color: #5E6E82;
+    #StripNote {{
+        color: {TEXT_FAINT};
         font-size: 8pt;
     }}
 
-    /* ---- page header ----------------------------------------------- */
-    #PageHeader {{
-        background-color: {PAPER};
-        border-bottom: 1px solid {HAIRLINE};
-    }}
-    #PageTitle {{
-        font-size: 17pt;
-        font-weight: 600;
-        color: {TEXT};
-        background: transparent;
-    }}
-    #PagePurpose {{
-        font-size: 10pt;
-        color: {TEXT_MUTED};
-        background: transparent;
-    }}
-
-    /* ---- cards ------------------------------------------------------ */
+    /* ---- panels ------------------------------------------------------- */
     #Card {{
         background-color: {PAPER};
-        border: 1px solid {HAIRLINE};
-        border-radius: {RADIUS_LARGE}px;
+        border: 1px solid {HAIRLINE_STRONG};
+        border-radius: {RADIUS}px;
     }}
-    #Card:disabled {{
-        background-color: {WELL};
-    }}
+    #Card:disabled {{ background-color: {WELL}; }}
     #CardTitle {{
-        font-size: 11pt;
+        font-size: 9pt;
         font-weight: 600;
+        font-style: normal;
         color: {TEXT};
         background: transparent;
     }}
@@ -263,25 +281,20 @@ def stylesheet():
         color: {TEXT_MUTED};
         background: transparent;
     }}
-    /* The id has to be qualified: a bare #CardStep loses to the
-       `#Card QLabel` rule below, which would blank the chip's fill. */
+    #Card QLabel, #Card QCheckBox {{ background: transparent; }}
     #Card QLabel#CardStep {{
-        background-color: {PRIMARY};
-        color: #FFFFFF;
-        border-radius: 11px;
+        background-color: transparent;
+        color: {TEXT_FAINT};
+        font-family: "{mono_family()}";
         font-size: 9pt;
         font-weight: 600;
-        min-width: 22px;
-        max-width: 22px;
-        min-height: 22px;
-        max-height: 22px;
-    }}
-    #Card QLabel, #Card QCheckBox {{
-        background: transparent;
+        font-style: normal;
+        min-width: 14px;
+        max-width: 14px;
     }}
     #FieldLabel {{
         color: {TEXT_MUTED};
-        font-size: 9pt;
+        font-size: 8pt;
         background: transparent;
     }}
     #Divider {{
@@ -297,13 +310,14 @@ def stylesheet():
         color: {TEXT};
         border: 1px solid {HAIRLINE_STRONG};
         border-radius: {RADIUS}px;
-        padding: 6px 9px;
+        padding: 4px 7px;
+        font-size: 9pt;
         selection-background-color: {PRIMARY};
         selection-color: #FFFFFF;
     }}
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
     QTextEdit:focus, QPlainTextEdit:focus {{
-        border: 1px solid {ACCENT};
+        border: 1px solid {INK};
     }}
     QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled,
     QTextEdit:disabled, QPlainTextEdit:disabled {{
@@ -392,7 +406,8 @@ def stylesheet():
         color: {TEXT};
         border: 1px solid {HAIRLINE_STRONG};
         border-radius: {RADIUS}px;
-        padding: 7px 14px;
+        padding: 5px 11px;
+        font-size: 9pt;
     }}
     QPushButton:hover {{
         background-color: {WELL};
@@ -411,7 +426,8 @@ def stylesheet():
         color: #FFFFFF;
         border: 1px solid {PRIMARY};
         font-weight: 600;
-        padding: 9px 20px;
+        font-style: normal;
+        padding: 6px 15px;
     }}
     QPushButton[variant="primary"]:hover {{
         background-color: {PRIMARY_HOVER};
@@ -430,6 +446,7 @@ def stylesheet():
         color: #FFFFFF;
         border: 1px solid {ACCENT};
         font-weight: 600;
+        font-style: normal;
         padding: 9px 20px;
     }}
     QPushButton[variant="accent"]:hover {{
@@ -465,7 +482,7 @@ def stylesheet():
         outline: none;
     }}
     QTableWidget::item, QTableView::item {{
-        padding: 0px 10px;
+        padding: 0px 8px;
         border: none;
         border-bottom: 1px solid #F0F2F5;
     }}
@@ -476,9 +493,10 @@ def stylesheet():
         background-color: {WELL};
         color: {TEXT_MUTED};
         font-family: "{ui_family()}";
-        font-size: 9pt;
+        font-size: 8pt;
         font-weight: 600;
-        padding: 7px 10px;
+        font-style: normal;
+        padding: 5px 8px;
         border: none;
         border-bottom: 1px solid {HAIRLINE_STRONG};
         border-right: 1px solid {HAIRLINE};
@@ -555,7 +573,7 @@ def apply_theme(app):
     """Point an application at the suite's palette, font and stylesheet."""
     app.setStyle("Fusion")
     app.setPalette(palette())
-    app.setFont(ui_font(10))
+    app.setFont(ui_font(9))
     app.setStyleSheet(stylesheet())
 
 
@@ -585,11 +603,11 @@ class Card(QFrame):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(20, 16, 20, 18)
-        outer.setSpacing(14)
+        outer.setContentsMargins(15, 12, 15, 14)
+        outer.setSpacing(11)
 
         self.header = QHBoxLayout()
-        self.header.setSpacing(10)
+        self.header.setSpacing(8)
         if step is not None:
             chip = QLabel(str(step))
             chip.setObjectName("CardStep")
@@ -611,10 +629,8 @@ class Card(QFrame):
         outer.addLayout(self.header)
 
         self.body = QVBoxLayout()
-        self.body.setSpacing(12)
+        self.body.setSpacing(10)
         outer.addLayout(self.body)
-
-        shadow(self)
 
     def set_note(self, text):
         self.note_label.setText(text)
@@ -775,31 +791,75 @@ def readout_separator():
     return line
 
 
-def page_header(title, purpose):
-    """The band at the top of every page: what this tool is, and what it does."""
-    header = QFrame()
-    header.setObjectName("PageHeader")
-    layout = QVBoxLayout(header)
-    layout.setContentsMargins(28, 20, 28, 18)
-    layout.setSpacing(4)
+class TabStrip(QFrame):
+    """The suite's navigation: a wordmark and a row of tabs, 44px tall.
 
-    title_label = QLabel(title)
-    title_label.setObjectName("PageTitle")
-    layout.addWidget(title_label)
+    Chrome should take as little room and as little attention as the job
+    allows, so navigation is a strip rather than a column, and the open tab is
+    marked with a rule under the label rather than a coloured marker beside it.
+    """
 
-    purpose_label = QLabel(purpose)
-    purpose_label.setObjectName("PagePurpose")
-    purpose_label.setWordWrap(True)
-    layout.addWidget(purpose_label)
+    def __init__(self, wordmark, note="", parent=None):
+        super().__init__(parent)
+        self.setObjectName("TopStrip")
+        self.setFixedHeight(44)
 
-    header.title_label = title_label
-    header.purpose_label = purpose_label
-    return header
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 0, 16, 0)
+        layout.setSpacing(0)
 
+        mark = QLabel(wordmark)
+        mark.setObjectName("Wordmark")
+        layout.addWidget(mark, 0, Qt.AlignVCenter)
+        layout.addSpacing(18)
 
-# --------------------------------------------------------------------------
-# Sequence rendering
-# --------------------------------------------------------------------------
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        self._layout = layout
+        self._note = note
+        self._actions = []
+
+    def add_tab(self, label, index, on_click):
+        button = QPushButton(label)
+        button.setObjectName("TabButton")
+        button.setCheckable(True)
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(lambda: on_click(index))
+        self.group.addButton(button, index)
+        self._size_tab(button, label)
+        self._layout.addWidget(button, 0, Qt.AlignVCenter)
+        return button
+
+    def add_action(self, label, on_click):
+        """An action, not a destination, so it is held back for the right end."""
+        button = QPushButton(label)
+        button.setObjectName("TabButton")
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(on_click)
+        self._size_tab(button, label)
+        self._actions.append(button)
+        return button
+
+    @staticmethod
+    def _size_tab(button, label):
+        # The stylesheet sets a smaller size than the widget font, so Qt's own
+        # hint comes out short and clips the longest label.
+        button.setMinimumWidth(button.fontMetrics().horizontalAdvance(label) + 30)
+
+    def finish(self):
+        self._layout.addStretch()
+        for button in self._actions:
+            self._layout.addWidget(button, 0, Qt.AlignVCenter)
+        if self._note:
+            self._layout.addSpacing(14)
+            note = QLabel(self._note)
+            note.setObjectName("StripNote")
+            self._layout.addWidget(note, 0, Qt.AlignVCenter)
+
+    def select(self, index):
+        button = self.group.button(index)
+        if button is not None:
+            button.setChecked(True)
 
 
 class SequenceDelegate(QStyledItemDelegate):
