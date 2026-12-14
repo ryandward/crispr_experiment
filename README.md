@@ -57,10 +57,11 @@ into a dose series instead of a single on-or-off reagent.
 
 ![The Tune activity screen generating mismatch variants from designed guides](docs/img/tune-activity.png)
 
-The variant table inverts the substituted base in each spacer and reports the
-substitution and its predicted activity beside it. That mark is the only thing
-in the interface drawn differently from its neighbours, because it is the only
-thing that differs row to row.
+In the variant table every base a variant shares with its parent guide is
+dimmed, which leaves the substituted one as the only dark glyph in the row. The
+substitution and its predicted activity are reported beside it. Reading down the
+column, that dark letter walks away from the PAM as the predicted activity
+rises.
 
 ![The variants table, with the substituted base highlighted in each spacer](docs/img/tune-activity-table.png)
 

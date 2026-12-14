@@ -280,6 +280,7 @@ class GuideSchematic(QWidget):
         row_height = min(26.0, (rect.height() - 70) / len(rows))
 
         seq_font = theme.mono_font(8)
+        mark_font = theme.mono_font(8, QFont.Bold)
         seq_metrics = QFontMetricsF(seq_font)
         advance = seq_metrics.horizontalAdvance("G")
         seq_width = advance * len(EXAMPLE["spacer"])
@@ -292,14 +293,12 @@ class GuideSchematic(QWidget):
 
             painter.setFont(seq_font)
             x = rect.x()
+            dim = position is not None
             for offset, letter in enumerate(sequence):
                 marked = offset == position
-                if marked:
-                    painter.fillRect(
-                        QRectF(x - 1, y + 1, advance + 2, row_height - 4),
-                        QColor(theme.INK),
-                    )
-                painter.setPen(QColor("#FFFFFF" if marked else theme.TEXT))
+                painter.setFont(mark_font if marked else seq_font)
+                painter.setPen(QColor(theme.TEXT if marked or not dim
+                                      else theme.SEQUENCE_DIM))
                 painter.drawText(QRectF(x, y, advance + 2, row_height),
                                  Qt.AlignLeft | Qt.AlignVCenter, letter)
                 x += advance

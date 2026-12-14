@@ -42,6 +42,7 @@ TEXT = "#15171A"
 TEXT_MUTED = "#666C75"
 TEXT_FAINT = "#949AA2"
 TEXT_DISABLED = "#B0B5BC"
+SEQUENCE_DIM = "#A9AEB5"   # bases a variant shares with its parent guide
 
 CANVAS = "#E8E9EB"        # the surface panels sit on
 PAPER = "#FFFFFF"
@@ -873,6 +874,7 @@ class SequenceDelegate(QStyledItemDelegate):
         super().__init__(parent)
         self.columns = set(columns)
         self.font = mono_font(point_size)
+        self.mark_font = mono_font(point_size, QFont.Bold)
         self.metrics = QFontMetricsF(self.font)
         self.advance = self.metrics.horizontalAdvance("G")
 
@@ -912,21 +914,19 @@ class SequenceDelegate(QStyledItemDelegate):
 
         painter.save()
         style.drawControl(QStyle.CE_ItemViewItem, option, painter, widget)
-        painter.setFont(self.font)
         painter.setRenderHint(QPainter.TextAntialiasing, True)
 
         baseline = option.rect.y() + (option.rect.height() + self.metrics.ascent()
                                       - self.metrics.descent()) / 2.0
         x = option.rect.x() + 8.0
         for position, base in enumerate(sequence):
-            marked = position == mismatch_at
-            if marked:
-                painter.fillRect(
-                    QRectF(x - 1.0, option.rect.y() + 2.0,
-                           self.advance + 2.0, option.rect.height() - 4.0),
-                    QColor("#15171A"),
-                )
-            painter.setPen(QColor("#FFFFFF" if marked else TEXT))
+            # Every base this variant shares with its parent guide is dimmed,
+            # which leaves the substituted one as the only dark glyph in the
+            # row. Marking it instead with a block or a rule adds furniture the
+            # eye has to climb over on every line of a long column.
+            changed = position == mismatch_at
+            painter.setFont(self.mark_font if changed else self.font)
+            painter.setPen(QColor(TEXT if changed else SEQUENCE_DIM))
             painter.drawText(QRectF(x, baseline - self.metrics.ascent(),
                                     self.advance + 2.0, self.metrics.height()),
                              Qt.AlignLeft | Qt.AlignVCenter, base)
